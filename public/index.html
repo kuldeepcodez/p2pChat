@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VibeShare | P2P Live Streaming File Transfer</title>
+    <meta name="description" content="Lightweight P2P style file sharing without storage. Live streaming directly from sender to receiver.">
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <script>
+        // Safe redirect to ensure trailing slash for subpath hosting
+        if (window.location.pathname.endsWith('/share')) {
+            window.location.replace(window.location.pathname + '/' + window.location.search);
+        }
+    </script>
+</head>
+<body>
+    <div id="app">
+        <header>
+            <h1>Vibe<span>Share</span></h1>
+            <p>Live P2P Stream • No Storage • No Limits</p>
+        </header>
+
+        <main>
+            <section class="glass-card">
+                <div class="tabs">
+                    <button id="tab-create" class="tab-btn active">Send</button>
+                    <button id="tab-join" class="tab-btn">Receive</button>
+                    <button id="tab-chat" class="tab-btn">Chat</button>
+                </div>
+
+                <!-- Room Header (Visible only when connected) -->
+                <div id="room-header" class="room-info hidden">
+                    <div class="status-badge" id="room-status">Waiting for peer...</div>
+                    <div class="code-box">
+                        <span id="display-room-code">----</span>
+                        <button id="btn-copy" title="Copy Code">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Panel: Send -->
+                <div id="create-panel" class="panel">
+                    <button id="btn-create" class="primary-btn">Start Sending</button>
+                    <div id="sender-controls" class="hidden">
+                        <div id="drop-zone" class="drop-zone">
+                            <input type="file" id="file-input" multiple hidden>
+                            <div class="drop-msg">
+                                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                                <p>Drag & Drop or <span>Click to Upload</span></p>
+                                <small>Supports files > 5GB</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel: Receive -->
+                <div id="join-panel" class="panel hidden">
+                    <div id="join-setup">
+                        <div class="input-group">
+                            <label for="join-code">Connection Code</label>
+                            <div class="input-with-btn">
+                                <input type="text" id="join-code" placeholder="Enter 4-digit code">
+                                <button id="btn-paste" class="icon-btn" title="Paste Code">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+                                </button>
+                            </div>
+                        </div>
+                        <button id="btn-join" class="primary-btn">Connect & Receive</button>
+                    </div>
+                    <div id="receiver-controls" class="hidden">
+                        <div class="waiting-msg">
+                            <div class="spinner"></div>
+                            <p>Waiting for sender...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel: Chat -->
+                <div id="chat-panel" class="panel hidden">
+                    <div id="chat-setup" class="chat-setup">
+                        <p>Join a room to start chatting</p>
+                        <div class="chat-setup-vertical">
+                            <div class="setup-box">
+                                <label>Host Chat</label>
+                                <button id="btn-chat-create" class="primary-btn">Generate Code</button>
+                            </div>
+                            <div class="divider"><span>OR</span></div>
+                            <div class="setup-box">
+                                <label>Join Chat</label>
+                                <div class="input-with-btn">
+                                    <input type="text" id="chat-join-code" placeholder="Enter 4-digit code">
+                                    <button id="btn-chat-paste" class="icon-btn">
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+                                    </button>
+                                </div>
+                                <button id="btn-chat-join" class="secondary-btn">Connect & Chat</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="chat-active" class="chat-container hidden">
+                        <div id="chat-messages" class="chat-messages">
+                            <div class="system-msg">Chat is now active. Say hello!</div>
+                        </div>
+                        <div class="chat-input-area">
+                            <textarea id="chat-input" placeholder="Type a message..." rows="1"></textarea>
+                            <button id="btn-send-chat" class="primary-btn square">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Shared Progress Area -->
+                <div id="progress-area" class="hidden progress-panel">
+                    <div class="file-details">
+                        <span id="file-name">filename.zip</span>
+                        <span id="file-size">0 KB</span>
+                    </div>
+                    <div class="progress-container">
+                        <div id="progress-bar" class="progress-bar"></div>
+                    </div>
+                    <div class="transfer-stats">
+                        <div class="stat">
+                            <label>Progress</label>
+                            <span id="stat-percent">0%</span>
+                        </div>
+                        <div class="stat">
+                            <label>Speed</label>
+                            <span id="stat-speed">0 MB/s</span>
+                        </div>
+                        <div class="stat">
+                            <label>Status</label>
+                            <span id="stat-status">Streaming...</span>
+                        </div>
+                    </div>
+                    <button id="btn-cancel" class="danger-btn">Cancel Transfer</button>
+                </div>
+            </section>
+        </main>
+
+        <div id="toast-container"></div>
+    </div>
+
+    <script src="socket.io/socket.io.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
