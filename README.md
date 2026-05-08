@@ -1,17 +1,18 @@
-# VibeShare - Lightweight P2P Live Streaming File Transfer
+# VibeChat - Secure P2P Messaging & Instant File Sharing
 
-VibeShare is a high-performance, low-memory file sharing utility designed for EC2 instances (t2.micro/t3.micro). It uses Node.js and Socket.io to stream files directly from a sender to a receiver without ever storing them on the server's disk or memory.
+VibeChat is a high-performance, privacy-focused P2P chat utility designed for direct communication and storage-free file sharing. Built for ultra-lightweight hosting (like t2.micro/t3.micro instances), it uses Node.js and Socket.io to relay messages and stream files directly between peers without ever storing data on the server.
 
-## Features
-- **Zero Storage**: Files are streamed in 64KB chunks. The server acts only as a packet forwarder.
-- **Large File Support**: Successfully handles files over 5GB using the browser's File System Access API.
-- **Modern UI**: Dark mode, responsive design, and glassmorphism aesthetics.
-- **Secure**: Random room codes, optional passwords, and rate limiting.
-- **Live Stats**: Real-time progress and transfer speed indicators.
+## 🚀 Key Features
+- **Pure P2P Experience**: Messaging and files flow directly between users.
+- **Zero Storage Architecture**: Files are streamed in 64KB chunks. The server never writes data to disk or holds large files in memory.
+- **Instant Attachments**: Share files of any size via chat. Supports drag-and-drop directly into the messaging window.
+- **Privacy First**: No message history is saved on the server. Once the session ends, the data is gone.
+- **Premium UI**: Modern dark mode with glassmorphism aesthetics, built for both desktop and mobile.
+- **Secure Handshake**: Simple 4-digit room codes for instant, private connections.
 
 ---
 
-## Production Deployment Guide (EC2)
+## 🛠 Production Deployment Guide (EC2)
 
 ### 1. Initial Server Setup
 Connect to your EC2 instance (Ubuntu recommended) and run:
@@ -23,62 +24,40 @@ sudo apt-get install -y nodejs
 
 ### 2. Project Setup
 ```bash
-mkdir vibe-share && cd vibe-share
+mkdir vibe-chat && cd vibe-chat
 # Copy project files here
 npm install --production
 ```
 
 ### 3. Process Management (PM2)
-Install PM2 to keep the app running forever:
 ```bash
 sudo npm install -g pm2
-pm2 start server.js --name "vibe-share"
+pm2 start server.js --name "vibe-chat"
 pm2 save
 pm2 startup
 ```
 
-### 4. Reverse Proxy (Nginx)
-Install Nginx:
+### 4. Reverse Proxy (Nginx) & SSL
+For the best experience (including support for the **File System Access API**), we recommend using Nginx with an SSL certificate.
+
 ```bash
 sudo apt install nginx -y
-```
-Create a config file `/etc/nginx/sites-available/vibe-share`:
-```nginx
-server {
-    listen 80;
-    server_name yourdomain.com;
-
-    location / {
-        proxy_pass http://localhost:3000;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host $host;
-        proxy_cache_bypass $http_upgrade;
-    }
-}
-```
-Enable the site:
-```bash
-sudo ln -s /etc/nginx/sites-available/vibe-share /etc/nginx/sites-enabled/
-sudo nginx -t
-sudo systemctl restart nginx
-```
-
-### 5. SSL (Let's Encrypt)
-```bash
+# Configure Nginx to proxy to port 3846 (or your custom port)
 sudo apt install certbot python3-certbot-nginx -y
 sudo certbot --nginx -d yourdomain.com
 ```
 
 ---
 
-## Optimization for t2.micro
-- **Binary Transfer**: Socket.io handles binary data natively, reducing CPU overhead of base64 encoding.
-- **Backpressure**: The sender waits for a `chunk-received` signal before sending the next 64KB chunk, preventing the EC2 network buffer from overflowing.
-- **Static Assets**: Nginx serves static files (HTML/CSS/JS) faster than Node.js. In production, you can point Nginx `location /` to the `public` folder and proxy only `/socket.io`.
+## ⚡ Performance Optimization
+- **Zero-Copy Forwarding**: The Node.js server relays binary chunks without modification, keeping CPU and RAM usage minimal even on `t2.micro` instances.
+- **Backpressure Control**: The sender utilizes a custom acknowledgement system to ensure chunks aren't sent faster than the receiver can process them.
+- **Binary Native**: Uses Socket.io binary support to avoid the overhead of Base64 encoding.
 
-## Security
-- `helmet`: Sets various HTTP headers for security.
-- `express-rate-limit`: Prevents brute-forcing room codes.
-- Input Sanitization: All room IDs and passwords are treated as literals.
+## 🛡 Security
+- **Rate Limiting**: Integrated `express-rate-limit` to prevent room code brute-forcing.
+- **Ephemeral Sessions**: Rooms and data are strictly in-memory and transient.
+- **Secure Contexts**: Includes fallback mechanisms for clipboard and sharing features in non-HTTPS environments.
+
+## 📄 License
+MIT License - Free to use and modify.
