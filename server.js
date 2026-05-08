@@ -63,7 +63,7 @@ io.on('connection', (socket) => {
         }
     });
 
-    // Metadata transfer: Sender starts the process
+    // --- ORIGINAL FILE TRANSFER (Isolated) ---
     socket.on('start-transfer', (metadata) => {
         const roomId = [...socket.rooms].find(r => r !== socket.id);
         const room = roomManager.getRoom(roomId);
@@ -72,7 +72,6 @@ io.on('connection', (socket) => {
         }
     });
 
-    // The core relay logic: incremental chunk forwarding
     socket.on('file-chunk', (chunk) => {
         const roomId = [...socket.rooms].find(r => r !== socket.id);
         const room = roomManager.getRoom(roomId);
@@ -81,7 +80,6 @@ io.on('connection', (socket) => {
         }
     });
 
-    // Acknowledgement logic to handle backpressure
     socket.on('chunk-received', (data) => {
         const roomId = [...socket.rooms].find(r => r !== socket.id);
         const room = roomManager.getRoom(roomId);
@@ -96,6 +94,27 @@ io.on('connection', (socket) => {
         if (room && room.receiver) {
             io.to(room.receiver).emit('transfer-finished');
         }
+    });
+
+    // --- CHAT ATTACHMENTS (Bi-directional) ---
+    socket.on('chat-file-metadata', (metadata) => {
+        const roomId = [...socket.rooms].find(r => r !== socket.id);
+        socket.to(roomId).emit('chat-incoming-file', metadata);
+    });
+
+    socket.on('chat-file-chunk', (chunk) => {
+        const roomId = [...socket.rooms].find(r => r !== socket.id);
+        socket.to(roomId).emit('chat-chunk-relay', chunk);
+    });
+
+    socket.on('chat-chunk-received', (data) => {
+        const roomId = [...socket.rooms].find(r => r !== socket.id);
+        socket.to(roomId).emit('chat-next-chunk', data);
+    });
+
+    socket.on('chat-transfer-complete', () => {
+        const roomId = [...socket.rooms].find(r => r !== socket.id);
+        socket.to(roomId).emit('chat-transfer-finished');
     });
 
     socket.on('chat-message', (data) => {

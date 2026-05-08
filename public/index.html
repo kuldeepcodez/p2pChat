@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VibeShare | P2P Live Streaming File Transfer</title>
-    <meta name="description" content="Lightweight P2P style file sharing without storage. Live streaming directly from sender to receiver.">
+    <title>VibeChat | Secure P2P Messaging & File Sharing</title>
+    <meta name="description" content="Secure, private, and instant P2P chat with file sharing. Live streaming directly from peer to peer with no storage.">
     <link rel="stylesheet" href="style.css">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
     <script>
@@ -17,16 +17,16 @@
 <body>
     <div id="app">
         <header>
-            <h1>Vibe<span>Share</span></h1>
-            <p>Live P2P Stream • No Storage • No Limits</p>
+            <h1>Vibe<span>Chat</span></h1>
+            <p>Direct P2P Chat • No Servers • Secure Attachments</p>
         </header>
 
         <main>
             <section class="glass-card">
-                <div class="tabs">
-                    <button id="tab-create" class="tab-btn active">Send</button>
+                <div class="tabs" style="display: none;">
+                    <button id="tab-create" class="tab-btn">Send</button>
                     <button id="tab-join" class="tab-btn">Receive</button>
-                    <button id="tab-chat" class="tab-btn">Chat</button>
+                    <button id="tab-chat" class="tab-btn active">Chat</button>
                 </div>
 
                 <!-- Room Header (Visible only when connected) -->
@@ -41,7 +41,7 @@
                 </div>
 
                 <!-- Panel: Send -->
-                <div id="create-panel" class="panel">
+                <div id="create-panel" class="panel hidden">
                     <button id="btn-create" class="primary-btn">Start Sending</button>
                     <div id="sender-controls" class="hidden">
                         <div id="drop-zone" class="drop-zone">
@@ -78,7 +78,7 @@
                 </div>
 
                 <!-- Panel: Chat -->
-                <div id="chat-panel" class="panel hidden">
+                <div id="chat-panel" class="panel">
                     <div id="chat-setup" class="chat-setup">
                         <p>Join a room to start chatting</p>
                         <div class="chat-setup-vertical">
@@ -100,10 +100,29 @@
                         </div>
                     </div>
                     <div id="chat-active" class="chat-container hidden">
+                        <!-- Drop Overlay -->
+                        <div id="chat-drop-overlay" class="chat-drop-overlay">
+                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                            <p>Drop files to share</p>
+                        </div>
+                        <!-- Inline Chat Progress -->
+                        <div id="chat-progress" class="chat-progress hidden">
+                            <div class="chat-progress-info">
+                                <span id="chat-file-name">filename.zip</span>
+                                <span id="chat-file-percent">0%</span>
+                            </div>
+                            <div class="chat-progress-bg">
+                                <div id="chat-progress-fill" class="chat-progress-fill"></div>
+                            </div>
+                        </div>
                         <div id="chat-messages" class="chat-messages">
                             <div class="system-msg">Chat is now active. Say hello!</div>
                         </div>
                         <div class="chat-input-area">
+                            <input type="file" id="chat-file-input" multiple hidden>
+                            <button id="btn-attach" class="icon-btn" title="Attach Files">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+                            </button>
                             <textarea id="chat-input" placeholder="Type a message..." rows="1"></textarea>
                             <button id="btn-send-chat" class="primary-btn square">
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>

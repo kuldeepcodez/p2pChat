@@ -19,12 +19,13 @@ const displayRoomCode = document.getElementById('display-room-code');
 const roomStatus = document.getElementById('room-status');
 const senderControls = document.getElementById('sender-controls');
 const receiverControls = document.getElementById('receiver-controls');
-const chatControls = document.getElementById('chat-controls');
 const chatSetup = document.getElementById('chat-setup');
 const chatActive = document.getElementById('chat-active');
 const chatMessages = document.getElementById('chat-messages');
 const chatInput = document.getElementById('chat-input');
 const btnSendChat = document.getElementById('btn-send-chat');
+const btnAttach = document.getElementById('btn-attach');
+const chatFileInput = document.getElementById('chat-file-input');
 const btnChatCreate = document.getElementById('btn-chat-create');
 const btnChatJoin = document.getElementById('btn-chat-join');
 const btnChatPaste = document.getElementById('btn-chat-paste');
@@ -36,6 +37,12 @@ const statSpeed = document.getElementById('stat-speed');
 const statStatus = document.getElementById('stat-status');
 const fileNameDisplay = document.getElementById('file-name');
 const fileSizeDisplay = document.getElementById('file-size');
+
+const chatProgress = document.getElementById('chat-progress');
+const chatProgressFill = document.getElementById('chat-progress-fill');
+const chatFileName = document.getElementById('chat-file-name');
+const chatFilePercent = document.getElementById('chat-file-percent');
+const chatDropOverlay = document.getElementById('chat-drop-overlay');
 const dropZone = document.getElementById('drop-zone');
 const fileInput = document.getElementById('file-input');
 const btnCancel = document.getElementById('btn-cancel');
@@ -55,6 +62,19 @@ let lastUpdate = 0;
 let lastBytes = 0;
 let writableStream = null; // For File System Access API
 let isReceiverConnected = false;
+
+// Separate State for Chat Attachments
+let chatFileQueue = [];
+let chatCurrentFile = null;
+let chatOffset = 0;
+let chatBytesSent = 0;
+let chatBytesReceived = 0;
+let chatIncomingMeta = null;
+let chatReceivedChunks = [];
+let chatChunkQueue = [];
+let isChatProcessingQueue = false;
+let chatExpectedOffset = 0;
+let isChatTransferring = false;
 
 // --- Navigation & UI ---
 
@@ -80,7 +100,6 @@ tabChat.onclick = () => {
     tabChat.classList.add('active');
     tabCreate.classList.remove('active');
     tabJoin.classList.remove('active');
-    chatPanel.classList.remove('remove'); // safety
     chatPanel.classList.remove('hidden');
     createPanel.classList.add('hidden');
     joinPanel.classList.add('hidden');
@@ -99,8 +118,29 @@ function showToast(msg) {
     setTimeout(() => toast.remove(), 3000);
 }
 
+function copyToClipboard(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text);
+    } else {
+        const textArea = document.createElement("textarea");
+        textArea.value = text;
+        textArea.style.position = "fixed";
+        textArea.style.left = "-9999px";
+        textArea.style.top = "-9999px";
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        try {
+            document.execCommand('copy');
+        } catch (err) {
+            console.error('Fallback copy failed', err);
+        }
+        document.body.removeChild(textArea);
+    }
+}
+
 document.getElementById('btn-copy').onclick = () => {
-    navigator.clipboard.writeText(displayRoomCode.innerText);
+    copyToClipboard(displayRoomCode.innerText);
     showToast('Room code copied!');
 };
 
@@ -228,10 +268,12 @@ function appendMessage(msg, type) {
     msgEl.innerText = msg;
     
     // Copy on click
-    msgEl.onclick = () => {
-        navigator.clipboard.writeText(msg);
-        showToast('Message copied!');
-    };
+    if (type !== 'system-msg') {
+        msgEl.onclick = () => {
+            copyToClipboard(msg);
+            showToast('Message copied!');
+        };
+    }
 
     chatMessages.appendChild(msgEl);
     chatMessages.scrollTop = chatMessages.scrollHeight;
@@ -256,12 +298,44 @@ function sendChatMessage() {
 }
 
 btnSendChat.onclick = sendChatMessage;
+
+btnAttach.onclick = () => {
+    if (!isReceiverConnected) return showToast('Waiting for peer to connect...');
+    chatFileInput.click();
+};
+
+chatFileInput.onchange = (e) => {
+    handleChatFiles(e.target.files);
+};
+
 chatInput.onkeyup = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         sendChatMessage();
     }
 };
+
+chatJoinCode.onkeyup = (e) => {
+    if (e.key === 'Enter') {
+        btnChatJoin.click();
+    }
+};
+
+// Drag and drop for Chat
+chatActive.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    chatDropOverlay.classList.add('active');
+});
+
+chatActive.addEventListener('dragleave', () => {
+    chatDropOverlay.classList.remove('active');
+});
+
+chatActive.addEventListener('drop', (e) => {
+    e.preventDefault();
+    chatDropOverlay.classList.remove('active');
+    handleChatFiles(e.dataTransfer.files);
+});
 
 // Auto-expand textarea
 chatInput.oninput = () => {
@@ -283,8 +357,11 @@ tabChat.addEventListener('click', () => {
 
 function handleFiles(files) {
     if (!files || files.length === 0) return;
-    if (!isReceiverConnected) return showToast('Receiver not connected!');
-    
+    if (!isReceiverConnected) {
+        showToast('Waiting for peer to connect!');
+        return;
+    }
+
     fileQueue = Array.from(files);
     currentFileIndex = 0;
     
@@ -299,10 +376,6 @@ function startNextFile() {
         statStatus.innerText = 'All Files Finished!';
         progressBar.style.width = '100%';
         statPercent.innerText = '100%';
-        
-        btnCancel.innerText = 'Start New Transfer';
-        btnCancel.classList.remove('danger-btn');
-        btnCancel.classList.add('primary-btn');
         return;
     }
 
@@ -312,7 +385,6 @@ function startNextFile() {
     
     offset = 0;
     bytesSent = 0;
-    bytesReceived = 0;
     startTime = Date.now();
     lastUpdate = startTime;
     lastBytes = 0;
@@ -341,6 +413,7 @@ function sendNextChunk() {
     const reader = new FileReader();
     reader.onload = (e) => {
         const buffer = e.target.result;
+        console.log('Sending chunk at offset:', offset);
         socket.emit('file-chunk', { buffer, offset });
         bytesSent += buffer.byteLength;
         updateProgress();
@@ -404,13 +477,18 @@ async function processQueue() {
     isProcessingQueue = false;
 }
 
-socket.on('incoming-transfer', async (metadata) => {
+socket.on('incoming-file', async (metadata) => {
+    console.log('Incoming file metadata:', metadata);
     incomingMeta = metadata;
     fileNameDisplay.innerText = metadata.name;
     fileSizeDisplay.innerText = formatSize(metadata.size);
+    chatFileName.innerText = "Receiving: " + metadata.name;
+    
+    appendMessage(`📂 Peer is sending: ${metadata.name}`, 'system-msg');
     
     receiverControls.classList.add('hidden');
     progressArea.classList.remove('hidden');
+    chatProgress.classList.remove('hidden');
     statStatus.innerText = 'Receiving...';
     
     bytesReceived = 0;
@@ -439,15 +517,22 @@ socket.on('chunk-relay', (data) => {
 });
 
 socket.on('transfer-finished', async () => {
-    if (myRole !== 'receiver' || !incomingMeta) return;
+    if (!incomingMeta) return;
 
     while (isProcessingQueue || chunkQueue.length > 0) {
         await new Promise(r => setTimeout(r, 100));
     }
 
+    appendMessage(`✅ Finished: ${incomingMeta.name}`, 'system-msg');
     statStatus.innerText = 'File Finished!';
     progressBar.style.width = '100%';
     statPercent.innerText = '100%';
+    chatProgressFill.style.width = '100%';
+    chatFilePercent.innerText = '100%';
+    
+    setTimeout(() => {
+        chatProgress.classList.add('hidden');
+    }, 2000);
     
     try {
         if (writableStream) {
@@ -474,6 +559,130 @@ socket.on('transfer-finished', async () => {
     
     // Signal sender we are ready for next file
     socket.emit('ready-for-next');
+});
+
+// --- Chat Attachment Logic (New/Isolated/Bi-directional) ---
+
+function handleChatFiles(files) {
+    if (!files || files.length === 0) return;
+    if (!isReceiverConnected) return showToast('Waiting for peer...');
+
+    for (let file of files) {
+        chatFileQueue.push(file);
+        appendMessage(`📎 You are sending: ${file.name}`, 'system-msg');
+    }
+
+    if (!isChatTransferring) {
+        startNextChatFile();
+    }
+}
+
+function startNextChatFile() {
+    if (chatFileQueue.length === 0) {
+        isChatTransferring = false;
+        return;
+    }
+
+    isChatTransferring = true;
+    chatCurrentFile = chatFileQueue.shift();
+    chatOffset = 0;
+    chatBytesSent = 0;
+
+    chatProgress.classList.remove('hidden');
+    chatFileName.innerText = "Sending: " + chatCurrentFile.name;
+    chatProgressFill.style.width = '0%';
+    chatFilePercent.innerText = '0%';
+
+    socket.emit('chat-file-metadata', {
+        name: chatCurrentFile.name,
+        size: chatCurrentFile.size,
+        type: chatCurrentFile.type
+    });
+}
+
+function sendNextChatChunk() {
+    if (chatOffset >= chatCurrentFile.size) {
+        socket.emit('chat-transfer-complete');
+        setTimeout(startNextChatFile, 500);
+        return;
+    }
+
+    const chunk = chatCurrentFile.slice(chatOffset, chatOffset + CHUNK_SIZE);
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const buffer = e.target.result;
+        socket.emit('chat-file-chunk', { buffer, offset: chatOffset });
+        chatBytesSent += buffer.byteLength;
+        
+        const percent = Math.round((chatBytesSent / chatCurrentFile.size) * 100);
+        chatProgressFill.style.width = percent + '%';
+        chatFilePercent.innerText = percent + '%';
+    };
+    reader.readAsArrayBuffer(chunk);
+}
+
+socket.on('chat-next-chunk', (data) => {
+    chatOffset = data.nextOffset;
+    sendNextChatChunk();
+});
+
+socket.on('chat-incoming-file', (metadata) => {
+    chatIncomingMeta = metadata;
+    chatBytesReceived = 0;
+    chatExpectedOffset = 0;
+    chatReceivedChunks = [];
+    chatChunkQueue = [];
+
+    chatProgress.classList.remove('hidden');
+    chatFileName.innerText = "Receiving: " + metadata.name;
+    chatProgressFill.style.width = '0%';
+    chatFilePercent.innerText = '0%';
+
+    appendMessage(`📂 Peer is sending: ${metadata.name}`, 'system-msg');
+    socket.emit('chat-chunk-received', { nextOffset: 0 });
+});
+
+socket.on('chat-chunk-relay', (data) => {
+    chatChunkQueue.push(data);
+    processChatQueue();
+});
+
+async function processChatQueue() {
+    if (isChatProcessingQueue || chatChunkQueue.length === 0) return;
+    isChatProcessingQueue = true;
+
+    while (chatChunkQueue.length > 0) {
+        const { buffer, offset } = chatChunkQueue.shift();
+        if (offset !== chatExpectedOffset) continue;
+
+        const data = new Uint8Array(buffer);
+        chatReceivedChunks.push(data);
+        chatExpectedOffset += data.byteLength;
+        chatBytesReceived += data.byteLength;
+
+        const percent = Math.round((chatBytesReceived / chatIncomingMeta.size) * 100);
+        chatProgressFill.style.width = percent + '%';
+        chatFilePercent.innerText = percent + '%';
+
+        socket.emit('chat-chunk-received', { nextOffset: chatExpectedOffset });
+    }
+    isChatProcessingQueue = false;
+}
+
+socket.on('chat-transfer-finished', () => {
+    appendMessage(`✅ Finished: ${chatIncomingMeta.name}`, 'system-msg');
+    
+    const blob = new Blob(chatReceivedChunks, { type: chatIncomingMeta.type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = chatIncomingMeta.name;
+    a.click();
+    
+    setTimeout(() => {
+        chatProgress.classList.add('hidden');
+        URL.revokeObjectURL(url);
+    }, 2000);
 });
 
 // --- Common Logic ---
@@ -505,6 +714,12 @@ function updateProgress() {
     progressBar.style.width = percent + '%';
     statPercent.innerText = percent + '%';
 
+    const isSending = currentFile !== null;
+    chatFileName.innerText = (isSending ? "Sending: " : "Receiving: ") + (isSending ? currentFile.name : (incomingMeta ? incomingMeta.name : 'File'));
+
+    chatProgressFill.style.width = percent + '%';
+    chatFilePercent.innerText = percent + '%';
+
     const now = Date.now();
     const elapsed = (now - lastUpdate) / 1000;
     if (elapsed >= 1) {
@@ -520,22 +735,23 @@ function resetTransferUI() {
     progressArea.classList.add('hidden');
     roomHeader.classList.add('hidden');
     
-    // Reset buttons/panels
-    btnCreate.classList.remove('hidden');
-    senderControls.classList.add('hidden');
-    document.getElementById('join-setup').classList.remove('hidden');
-    receiverControls.classList.add('hidden');
-    
+    // Reset Chat View
     chatSetup.classList.remove('hidden');
     chatActive.classList.add('hidden');
+    chatProgress.classList.add('hidden');
     
-    // Reset tabs
-    tabCreate.classList.add('active');
+    // Keep Chat Tab active
+    tabChat.classList.add('active');
+    tabCreate.classList.remove('active');
     tabJoin.classList.remove('active');
-    tabChat.classList.remove('active');
-    createPanel.classList.remove('hidden');
+    chatPanel.classList.remove('hidden');
+    createPanel.classList.add('hidden');
     joinPanel.classList.add('hidden');
-    chatPanel.classList.add('hidden');
+
+    // Reset roles and states
+    isReceiverConnected = false;
+    currentFile = null;
+    fileQueue = [];
     
     chatMessages.innerHTML = '<div class="system-msg">Chat is now active. Say hello!</div>';
 

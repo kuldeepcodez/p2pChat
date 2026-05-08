@@ -20,11 +20,12 @@
 body {
     background-color: var(--bg-color);
     color: var(--text);
-    min-height: 100vh;
+    height: 100vh;
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: 20px;
+    padding: 10px;
+    overflow: hidden;
     background-image: 
         radial-gradient(circle at 10% 20%, rgba(56, 189, 248, 0.05) 0%, transparent 20%),
         radial-gradient(circle at 90% 80%, rgba(56, 189, 248, 0.05) 0%, transparent 20%);
@@ -34,28 +35,34 @@ body {
     width: 50%;
     min-width: 450px;
     max-width: 900px;
+    height: 95vh;
+    display: flex;
+    flex-direction: column;
     animation: fadeIn 0.8s ease-out;
 }
 
 header {
-    text-align: center;
-    margin-bottom: 30px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    padding: 0 10px;
 }
 
 header h1 {
-    font-size: 2.5rem;
+    font-size: 1.5rem;
     font-weight: 600;
-    letter-spacing: -1px;
 }
 
 header h1 span {
     color: var(--primary);
 }
 
-header p {
-    color: var(--text-muted);
-    font-size: 0.9rem;
-    margin-top: 5px;
+main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
 
 .glass-card {
@@ -63,8 +70,12 @@ header p {
     backdrop-filter: blur(12px);
     border: 1px solid var(--border);
     border-radius: 24px;
-    padding: 30px;
+    padding: 20px;
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    overflow: hidden;
 }
 
 .tabs {
@@ -160,41 +171,63 @@ input:focus {
     color: white;
 }
 
+.panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.panel:not(.hidden) {
+    display: flex !important;
+}
+
+#sender-controls {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+#sender-controls.hidden {
+    display: none !important;
+}
+
 .hidden {
     display: none !important;
 }
 
 .room-info {
-    text-align: center;
-    margin-bottom: 25px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    padding: 10px;
+    background: rgba(15, 23, 42, 0.3);
+    border-radius: 12px;
 }
 
 .status-badge {
-    display: inline-block;
-    padding: 6px 12px;
+    padding: 4px 10px;
     border-radius: 20px;
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     font-weight: 600;
-    background: rgba(56, 189, 248, 0.1);
-    color: var(--primary);
-    margin-bottom: 15px;
+    margin-bottom: 0;
 }
 
 .code-box {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 15px;
-    background: rgba(15, 23, 42, 0.5);
-    padding: 15px;
-    border-radius: 16px;
-    border: 1px dashed var(--border);
+    gap: 8px;
+    background: transparent;
+    padding: 0;
+    border: none;
 }
 
 #display-room-code {
     font-family: monospace;
-    font-size: 1.5rem;
-    letter-spacing: 2px;
+    font-size: 1.1rem;
+    letter-spacing: 1px;
     font-weight: 600;
     color: var(--primary);
 }
@@ -215,6 +248,11 @@ input:focus {
 }
 
 .drop-zone {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
     border: 2px dashed var(--border);
     border-radius: 20px;
     padding: 40px 20px;
@@ -247,13 +285,14 @@ input:focus {
 
 /* Chat Styles */
 .chat-container {
-    height: 500px;
+    flex: 1;
     display: flex;
     flex-direction: column;
     background: rgba(255, 255, 255, 0.03);
     border-radius: 12px;
     border: 1px solid rgba(255, 255, 255, 0.1);
     overflow: hidden;
+    margin-bottom: 0;
 }
 
 .chat-messages {
@@ -474,15 +513,35 @@ input:focus {
     display: none;
 }
 
-.primary-btn.square {
-    width: 45px;
-    height: 45px;
-    padding: 0;
+/* Chat Progress Styles */
+.chat-progress {
+    padding: 10px 15px;
+    background: rgba(56, 189, 248, 0.08);
+    border-bottom: 1px solid rgba(56, 189, 248, 0.1);
+}
+
+.chat-progress-info {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    border-radius: 12px;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--primary);
+    margin-bottom: 6px;
+    font-weight: 600;
+}
+
+.chat-progress-bg {
+    height: 4px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.chat-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--primary);
+    transition: width 0.1s linear;
+    box-shadow: 0 0 10px var(--primary);
 }
 
 .primary-btn svg {
@@ -600,4 +659,79 @@ input:focus {
         grid-template-columns: 1fr;
         gap: 15px;
     }
+}
+
+.primary-btn.square {
+    width: 45px !important;
+    height: 45px !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 12px;
+}
+
+#btn-attach {
+    color: var(--text-muted);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    width: 45px;
+    height: 45px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+#btn-attach:hover {
+    color: var(--primary);
+    background: rgba(56, 189, 248, 0.1);
+    border-color: rgba(56, 189, 248, 0.2);
+    transform: rotate(15deg);
+}
+
+.chat-container {
+    position: relative;
+}
+
+.chat-drop-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(15, 23, 42, 0.9);
+    backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    border: 2px dashed var(--primary);
+    border-radius: 12px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+
+.chat-drop-overlay.active {
+    opacity: 1;
+}
+
+.chat-drop-overlay svg {
+    color: var(--primary);
+    margin-bottom: 15px;
+    animation: bounce 1s infinite;
+}
+
+.chat-drop-overlay p {
+    color: var(--primary);
+    font-weight: 600;
+}
+
+@keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
 }
